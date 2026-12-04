@@ -27,7 +27,23 @@ async function request(action,payload={}){
 	if(!response.ok)throw new Error(`Falha na conexão (${response.status}).`);
 	const result=await response.json();if(result.ok===false||result.success===false)throw new Error(result.error||"Erro ao salvar.");return action==="list"?(result.data||[]):result;
 }
-async function loadBookings(){try{bookings=await request("list");renderCalendar()}catch(e){setNotice(`Não foi possível carregar os dados: ${e.message}`)}}
+async function loadBookings(){try{bookings=(await request("list")).map(b => {
+  let d = String(b.data || b.Data || "").trim();
+  if (d.includes("T")) d = d.split("T")[0];
+  else if (/^\d{2}\/\d{2}\/\d{4}$/.test(d)) { const [dd, mm, yy] = d.split("/"); d = `${yy}-${mm}-${dd}`; }
+  return {
+    ...b,
+    id: String(b.id || b.ID || ""),
+    data: d,
+    nome: String(b.nome || b.Nome || ""),
+    celular: String(b.celular || b.Celular || ""),
+    email: String(b.email || b.Email || ""),
+    valorTotal: Number(b.valorTotal ?? b.ValorTotal ?? 0),
+    valorInicial: Number(b.valorInicial ?? b.ValorInicial ?? 0),
+    valorRestante: Number(b.valorRestante ?? b.ValorRestante ?? 0),
+    status: String(b.status || b.Status || "Sinal pago")
+  };
+});renderCalendar()}catch(e){setNotice(`Não foi possível carregar os dados: ${e.message}`)}}
 function renderCalendar(){
 	const year=viewDate.getFullYear(),month=viewDate.getMonth();
 	$("#monthLabel").textContent=new Intl.DateTimeFormat("pt-BR",{month:"long",year:"numeric"}).format(viewDate);
@@ -292,7 +308,7 @@ document.body.classList.add("dark-theme");
         const obj = (raw && typeof raw === "object") ? raw : { id: String(raw || "") };
         const act = parsed.action || "create";
         const isExisting = obj.id && Array.isArray(window.bookings || bookings) && (window.bookings || bookings).some(x => String(x.id) === String(obj.id));
-        const finalAction = (act === "save") ? "create" : act;
+        const finalAction = (act === "save") ? "create" : (act === "delete" ? "delete" : act);
         const cleanBody = {
           action: finalAction,
           id: String(obj.id || ""),
