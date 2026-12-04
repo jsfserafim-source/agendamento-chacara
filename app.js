@@ -388,13 +388,15 @@ document.body.classList.add("dark-theme");
 
 
 
+
+
 /* Modo apenas visualizacao para agendamento Quitado */
 (function(){
   function aplicarModoVisualizacaoQuitado() {
-    document.querySelectorAll(".modal, .modal-card, [role=\"dialog\"]").forEach(modal => {
-      if (modal.offsetParent === null) return;
-      const summary = modal.querySelector(".summary");
-      if (!summary) return;
+    document.querySelectorAll(".summary").forEach(summary => {
+      if (summary.offsetParent === null) return;
+      const modal = summary.parentElement?.parentElement || summary.parentElement;
+      if (!modal) return;
 
       const textoSummary = summary.textContent || "";
       const matchData = textoSummary.match(/(\d{2})\/(\d{2})\/(\d{4})/);
@@ -413,7 +415,7 @@ document.body.classList.add("dark-theme");
         const label = btn.textContent.trim().toLowerCase();
         if (label.includes("lançar") || label.includes("editar") || label.includes("cancelar agendamento")) {
           btn.disabled = agendamentoQuitado;
-          btn.style.opacity = agendamentoQuitado ? "0.4" : "";
+          btn.style.opacity = agendamentoQuitado ? "0.35" : "";
           btn.style.pointerEvents = agendamentoQuitado ? "none" : "";
           btn.style.cursor = agendamentoQuitado ? "not-allowed" : "";
         }
