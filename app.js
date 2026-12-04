@@ -384,3 +384,46 @@ document.body.classList.add("dark-theme");
 
 
 
+
+
+
+
+/* Modo apenas visualizacao para agendamento Quitado */
+(function(){
+  function aplicarModoVisualizacaoQuitado() {
+    document.querySelectorAll(".modal, .modal-card, [role=\"dialog\"]").forEach(modal => {
+      if (modal.offsetParent === null) return;
+      const summary = modal.querySelector(".summary");
+      if (!summary) return;
+
+      const textoSummary = summary.textContent || "";
+      const matchData = textoSummary.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+      const dataISO = matchData ? `${matchData[3]}-${matchData[2]}-${matchData[1]}` : "";
+
+      let agendamentoQuitado = /quitado/i.test(textoSummary) || /restante:\s*r\$\s*0,00/i.test(textoSummary);
+
+      if (!agendamentoQuitado && dataISO && typeof bookings !== "undefined" && Array.isArray(bookings)) {
+        const encontrado = bookings.find(b => String(b.data) === dataISO);
+        if (encontrado && (/quitado/i.test(String(encontrado.status || "")) || Number(encontrado.valorRestante) <= 0)) {
+          agendamentoQuitado = true;
+        }
+      }
+
+      modal.querySelectorAll("button").forEach(btn => {
+        const label = btn.textContent.trim().toLowerCase();
+        if (label.includes("lançar") || label.includes("editar") || label.includes("cancelar agendamento")) {
+          btn.disabled = agendamentoQuitado;
+          btn.style.opacity = agendamentoQuitado ? "0.4" : "";
+          btn.style.pointerEvents = agendamentoQuitado ? "none" : "";
+          btn.style.cursor = agendamentoQuitado ? "not-allowed" : "";
+        }
+      });
+
+      const titulo = modal.querySelector("h2, h3, .modal-title");
+      if (titulo && /movimentação|detalhes do agendamento/i.test(titulo.textContent)) {
+        titulo.textContent = agendamentoQuitado ? "Detalhes do Agendamento (Quitado)" : "Movimentação";
+      }
+    });
+  }
+  setInterval(aplicarModoVisualizacaoQuitado, 100);
+})();
