@@ -20,7 +20,7 @@
 
   const _origFetch = window.fetch;
   window.fetch = async function(url, opts) {
-    if (typeof url === "string" && url.includes("https://google.com")) {
+    if (typeof url === "string" && url.includes("script.google")) {
       if (opts && opts.method === "POST" && opts.body) {
         try {
           const parsed = JSON.parse(opts.body);
