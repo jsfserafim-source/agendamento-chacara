@@ -23,7 +23,7 @@ async function request(action,payload={}){
 	}
 	const response=action==="list"
 		? await fetch(`${GOOGLE_SCRIPT_URL}?action=list`,{method:"GET",redirect:"follow"})
-		: await fetch(GOOGLE_SCRIPT_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body: JSON.stringify((() => { const obj = payload?.item || payload?.record || payload?.booking || payload?.data || payload; const isExisting = obj && obj.id && typeof bookings !== "undefined" && bookings.some(x => String(x.id) === String(obj.id)); const finalAction = (action === "save" && isExisting) ? "update" : action; return { action: finalAction, id: obj?.id || payload?.id, data: obj, ...(typeof obj === "object" ? obj : {}) }; })()),redirect:"follow"});
+		: await fetch(GOOGLE_SCRIPT_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body: JSON.stringify((() => { const obj = (payload && typeof payload === "object") ? (payload.item || payload.record || payload.booking || payload.data || payload) : {}; const isExisting = obj && obj.id && typeof bookings !== "undefined" && bookings.some(x => String(x.id) === String(obj.id)); const finalAction = (action === "save" && isExisting) ? "update" : action; return { action: finalAction, id: obj?.id || (typeof payload === "string" ? payload : ""), data: obj, ...(typeof obj === "object" ? obj : {}) }; })()),redirect:"follow"});
 	if(!response.ok)throw new Error(`Falha na conexão (${response.status}).`);
 	const result=await response.json();if(result.ok===false||result.success===false)throw new Error(result.error||"Erro ao salvar.");return action==="list"?(result.data||[]):result;
 }
