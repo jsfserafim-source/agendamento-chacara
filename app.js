@@ -297,41 +297,87 @@ document.body.classList.add("dark-theme");
 })();
 
 
+
+
 /* Sincronizacao definitiva com Google Apps Script */
 (function(){
+  function normDate(val) {
+    if (!val) return "";
+    let s = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) {
+      const [dd, mm, yy] = s.split("/");
+      return `${yy}-${mm}-${dd}`;
+    }
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      const yy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yy}-${mm}-${dd}`;
+    }
+    return s;
+  }
+
   const _origFetch = window.fetch;
   window.fetch = async function(url, opts) {
-    if (typeof url === "string" && typeof GOOGLE_SCRIPT_URL === "string" && GOOGLE_SCRIPT_URL && url.startsWith(GOOGLE_SCRIPT_URL) && opts && opts.method === "POST" && opts.body) {
-      try {
-        const parsed = JSON.parse(opts.body);
-        const raw = parsed.payload || parsed.item || parsed.record || parsed.booking || parsed.data || parsed;
-        const obj = (raw && typeof raw === "object") ? raw : { id: String(raw || "") };
-        const act = parsed.action || "create";
-        const isExisting = obj.id && Array.isArray(window.bookings || bookings) && (window.bookings || bookings).some(x => String(x.id) === String(obj.id));
-        const finalAction = (act === "save") ? "create" : (act === "delete" ? "delete" : act);
-        const cleanBody = {
-          action: finalAction,
-          id: String(obj.id || ""),
-          data: {
-            id: String(obj.id || ""),
-            data: String(obj.data || ""),
-            nome: String(obj.nome || ""),
-            celular: String(obj.celular || ""),
-            email: String(obj.email || ""),
-            valorTotal: Number(obj.valorTotal || 0),
-            valorInicial: Number(obj.valorInicial || 0),
-            valorRestante: Number(obj.valorRestante || 0),
-            status: String(obj.status || (Number(obj.valorRestante || 0) <= 0 ? "Quitado" : "Sinal pago"))
+    if (typeof url === "string" && typeof GOOGLE_SCRIPT_URL === "string" && GOOGLE_SCRIPT_URL && url.startsWith(GOOGLE_SCRIPT_URL)) {
+      if (opts && opts.method === "POST" && opts.body) {
+        try {
+          const parsed = JSON.parse(opts.body);
+          const raw = parsed.payload || parsed.item || parsed.record || parsed.booking || parsed.data || parsed;
+          const obj = (raw && typeof raw === "object") ? raw : { id: String(raw || "") };
+          const act = parsed.action || "create";
+          const finalAction = (act === "save") ? "create" : (act === "delete" ? "delete" : act);
+          const cleanBody = {
+            action: finalAction,
+            id: String(obj.id || parsed.id || ""),
+            data: {
+              id: String(obj.id || parsed.id || ""),
+              data: normDate(obj.data),
+              nome: String(obj.nome || ""),
+              celular: String(obj.celular || ""),
+              email: String(obj.email || ""),
+              valorTotal: Number(obj.valorTotal || 0),
+              valorInicial: Number(obj.valorInicial || 0),
+              valorRestante: Number(obj.valorRestante || 0),
+              status: String(obj.status || (Number(obj.valorRestante || 0) <= 0 ? "Quitado" : "Sinal pago"))
+            }
+          };
+          if (act === "save") {
+            const tryUpdate = await _origFetch(url, { ...opts, body: JSON.stringify({ ...cleanBody, action: "update" }) });
+            const cloneRes = await tryUpdate.clone().json().catch(() => ({}));
+            if (cloneRes && cloneRes.success) return tryUpdate;
           }
-        };
-        // Se ja existe na planilha (edicao ou quitacao), envia update primeiro
-        if (act === "save") {
-          const tryUpdate = await _origFetch(url, { ...opts, body: JSON.stringify({ ...cleanBody, action: "update" }) });
-          const cloneRes = await tryUpdate.clone().json().catch(() => ({}));
-          if (cloneRes && cloneRes.success) return tryUpdate;
-        }
-        opts = { ...opts, body: JSON.stringify(cleanBody) };
-      } catch(e) {}
+          opts = { ...opts, body: JSON.stringify(cleanBody) };
+        } catch(e) {}
+        return _origFetch.call(this, url, opts);
+      }
+
+      // Intercepta GET (listagem) para normalizar datas e campos vindos da Planilha Google
+      const res = await _origFetch.call(this, url, opts);
+      try {
+        const json = await res.clone().json();
+        const list = Array.isArray(json.data) ? json.data : (Array.isArray(json.rows) ? json.rows : []);
+        const normalized = list.map(b => ({
+          ...b,
+          id: String(b.id || b.ID || ""),
+          data: normDate(b.data || b.Data),
+          nome: String(b.nome || b.Nome || ""),
+          celular: String(b.celular || b.Celular || ""),
+          email: String(b.email || b.Email || ""),
+          valorTotal: Number(b.valorTotal ?? b.ValorTotal ?? 0),
+          valorInicial: Number(b.valorInicial ?? b.ValorInicial ?? 0),
+          valorRestante: Number(b.valorRestante ?? b.ValorRestante ?? 0),
+          status: String(b.status || b.Status || "Sinal pago")
+        }));
+        return new Response(JSON.stringify({ ok: true, success: true, data: normalized, rows: normalized }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      } catch(e) {
+        return res;
+      }
     }
     return _origFetch.call(this, url, opts);
   };
