@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#176b55">
+	<title>Agendamento da Chácara</title>
+	<link rel="stylesheet" href="style.css?v=7">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body class="dark-theme">
+	<main class="app">
+		<header class="topbar">
+			<div><p class="eyebrow">RESERVAS</p><h1>Agendamento da chácara</h1></div>
+			<div class="topbar-actions">
+				<button id="openReports" class="button reports-button" type="button">Relatórios</button>
+				<div class="month-nav" aria-label="Navegação do calendário">
+					<button id="prevMonth" class="icon-button" aria-label="Mês anterior">‹</button>
+					<strong id="monthLabel"></strong>
+					<button id="nextMonth" class="icon-button" aria-label="Próximo mês">›</button>
+				</div>
+			</div>
+		</header>
+		<section class="calendar-card" aria-label="Calendário de agendamentos">
+			<div class="weekdays"><span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span></div>
+			<div id="calendar" class="calendar-grid"></div>
+		</section>
+		<footer class="legend"><span><i class="dot free"></i>Disponível</span><span><i class="dot booked"></i>Sinal pago</span><span><i class="dot paid"></i>Quitado</span></footer>
+		<p id="notice" class="notice" role="status"></p>
+	</main>
+	<div id="modalRoot"></div>
+	<script src="app.js?v=3" defer></script>
+</body>
+</html>
