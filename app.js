@@ -23,7 +23,7 @@ async function request(action,payload={}){
 	}
 	const response=action==="list"
 		? await fetch(`${GOOGLE_SCRIPT_URL}?action=list`,{method:"GET",redirect:"follow"})
-		: await fetch(GOOGLE_SCRIPT_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body: JSON.stringify((() => { const obj = (payload && typeof payload === "object") ? (payload.item || payload.record || payload.booking || payload.data || payload) : {}; const isExisting = obj && obj.id && typeof bookings !== "undefined" && bookings.some(x => String(x.id) === String(obj.id)); const finalAction = (action === "save" && isExisting) ? "update" : action; return { action: finalAction, id: obj?.id || (typeof payload === "string" ? payload : ""), data: obj, ...(typeof obj === "object" ? obj : {}) }; })()),redirect:"follow"});
+		: await fetch(GOOGLE_SCRIPT_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body: JSON.stringify({ action, payload }),redirect:"follow"});
 	if(!response.ok)throw new Error(`Falha na conexão (${response.status}).`);
 	const result=await response.json();if(result.ok===false||result.success===false)throw new Error(result.error||"Erro ao salvar.");return action==="list"?(result.data||[]):result;
 }
@@ -278,4 +278,45 @@ document.body.classList.add("dark-theme");
   }
   aplicarBarraMes();
   setInterval(aplicarBarraMes, 200);
+})();
+
+
+/* Sincronizacao definitiva com Google Apps Script */
+(function(){
+  const _origFetch = window.fetch;
+  window.fetch = async function(url, opts) {
+    if (typeof url === "string" && typeof GOOGLE_SCRIPT_URL === "string" && GOOGLE_SCRIPT_URL && url.startsWith(GOOGLE_SCRIPT_URL) && opts && opts.method === "POST" && opts.body) {
+      try {
+        const parsed = JSON.parse(opts.body);
+        const raw = parsed.payload || parsed.item || parsed.record || parsed.booking || parsed.data || parsed;
+        const obj = (raw && typeof raw === "object") ? raw : { id: String(raw || "") };
+        const act = parsed.action || "create";
+        const isExisting = obj.id && Array.isArray(window.bookings || bookings) && (window.bookings || bookings).some(x => String(x.id) === String(obj.id));
+        const finalAction = (act === "save") ? "create" : act;
+        const cleanBody = {
+          action: finalAction,
+          id: String(obj.id || ""),
+          data: {
+            id: String(obj.id || ""),
+            data: String(obj.data || ""),
+            nome: String(obj.nome || ""),
+            celular: String(obj.celular || ""),
+            email: String(obj.email || ""),
+            valorTotal: Number(obj.valorTotal || 0),
+            valorInicial: Number(obj.valorInicial || 0),
+            valorRestante: Number(obj.valorRestante || 0),
+            status: String(obj.status || (Number(obj.valorRestante || 0) <= 0 ? "Quitado" : "Sinal pago"))
+          }
+        };
+        // Se ja existe na planilha (edicao ou quitacao), envia update primeiro
+        if (act === "save") {
+          const tryUpdate = await _origFetch(url, { ...opts, body: JSON.stringify({ ...cleanBody, action: "update" }) });
+          const cloneRes = await tryUpdate.clone().json().catch(() => ({}));
+          if (cloneRes && cloneRes.success) return tryUpdate;
+        }
+        opts = { ...opts, body: JSON.stringify(cleanBody) };
+      } catch(e) {}
+    }
+    return _origFetch.call(this, url, opts);
+  };
 })();
