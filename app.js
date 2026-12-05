@@ -39,8 +39,8 @@
               email: String(obj.email || ""),
               valorTotal: Number(obj.valorTotal || 0),
               valorInicial: Number(obj.valorInicial || 0),
-              valorRestante: Number(obj.valorRestante || 0),
-              status: String(obj.status || (Number(obj.valorRestante || 0) <= 0 ? "Quitado" : "Sinal pago"))
+              valorRestante: Number(obj.valorRestante ?? Math.max(0, Number(obj.valorTotal || 0) - Number(obj.valorInicial || 0))),
+              status: (Number(obj.valorRestante ?? Math.max(0, Number(obj.valorTotal || 0) - Number(obj.valorInicial || 0))) <= 0 ? "Quitado" : "Sinal pago")
             }
           };
           if (act === "save") {
@@ -67,7 +67,7 @@
           valorTotal: Number(b.valorTotal ?? b.ValorTotal ?? 0),
           valorInicial: Number(b.valorInicial ?? b.ValorInicial ?? 0),
           valorRestante: Number(b.valorRestante ?? b.ValorRestante ?? 0),
-          status: String(b.status || b.Status || "Sinal pago"),
+          status: (Number(b.valorRestante ?? b.ValorRestante ?? 0) <= 0 ? "Quitado" : "Sinal pago"),
           deleted: false,
           canceled: false
         }));
@@ -165,7 +165,7 @@ function openValues(client){
 }
 async function persist(action,payload){const buttons=modalRoot.querySelectorAll("button");buttons.forEach(b=>b.disabled=true);try{await request(action,payload);closeModal();await loadBookings();setNotice(action==="delete"||payload.status==="Cancelado"?"Agendamento cancelado.":"Agendamento salvo com sucesso.")}catch(e){buttons.forEach(b=>b.disabled=false);const error=$("#error",modalRoot);if(error)error.textContent=`Não foi possível salvar: ${e.message}`;else setNotice(e.message)}}
 function cancelBooking(id){const b=bookings.find(x=>x.id===id);if(!b)return;persist("save",{...b,status:"Cancelado"})}
-function openMovement(id){activeId=id;const b=bookings.find(x=>x.id===id);if(!b)return;const isQuitado=/quitado/i.test(String(b.status||""))||Number(b.valorRestante)<=0;const dis=isQuitado?"disabled style=\"opacity:0.35;pointer-events:none;cursor:not-allowed\"":"";showModal(isQuitado?"Detalhes do Agendamento (Quitado)":"Movimentação","",`<div class="summary"><strong>${escapeHtml(b.nome)}</strong><p>${escapeHtml(displayDate(b.data))}</p><p>Total: <b>${brl(b.valorTotal)}</b></p><p>Pago: <b>${brl(b.valorInicial)}</b></p><p>Restante: <b>${brl(b.valorRestante)}</b></p></div><div class="actions"><button class="button primary" data-action="payment" ${dis}>Lançar Valor Restante</button><button class="button" data-action="edit" ${dis}>Editar Agendamento</button><button class="button danger" data-action="cancel" ${dis}>Cancelar Agendamento</button><button class="button" data-action="close">Fechar</button></div>`)}
+function openMovement(id){activeId=id;const b=bookings.find(x=>x.id===id);if(!b)return;const isQuitado=Number(b.valorTotal)>0&&Number(b.valorRestante)<=0;const dis=isQuitado?"disabled style=\"opacity:0.35;pointer-events:none;cursor:not-allowed\"":"";showModal(isQuitado?"Detalhes do Agendamento (Quitado)":"Movimentação","",`<div class="summary"><strong>${escapeHtml(b.nome)}</strong><p>${escapeHtml(displayDate(b.data))}</p><p>Total: <b>${brl(b.valorTotal)}</b></p><p>Pago: <b>${brl(b.valorInicial)}</b></p><p>Restante: <b>${brl(b.valorRestante)}</b></p></div><div class="actions"><button class="button primary" data-action="payment" ${dis}>Lançar Valor Restante</button><button class="button" data-action="edit" ${dis}>Editar Agendamento</button><button class="button danger" data-action="cancel" ${dis}>Cancelar Agendamento</button><button class="button" data-action="close">Fechar</button></div>`)}
 
 
 (function initCustomPeriodPicker() {
