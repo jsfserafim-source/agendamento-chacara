@@ -422,3 +422,28 @@ document.body.classList.add("dark-theme");
     }
   }, 150);
 })();
+
+
+/* Ajuste visual: dia atual rosa claro e ocultar RESERVAS */
+(function(){
+  function aplicarAjusteVisualTopoEDiaHoje() {
+    document.querySelectorAll("span, p, div, small, label").forEach(el => {
+      if (el.children.length === 0 && /^reservas$/i.test(el.textContent.trim())) {
+        el.style.setProperty("display", "none", "important");
+      }
+    });
+    document.querySelectorAll("div, span, button").forEach(el => {
+      if (el.children.length === 0 && /^(?:[1-9]|[12][0-9]|3[01])$/.test(el.textContent.trim())) {
+        const st = getComputedStyle(el);
+        const bg = st.backgroundColor + " " + st.backgroundImage;
+        if (/rgb\(\s*(?:16|22|34|1[0-9]|2[0-9]|3[0-9])\s*,\s*(?:185|197|163|2[0-9]{2})\s*,/.test(bg) || /#10b981|#22c55e|#16a34a/i.test(bg)) {
+          el.style.setProperty("background", "#f9a8d4", "important");
+          el.style.setProperty("background-color", "#f9a8d4", "important");
+          el.style.setProperty("color", "#1e293b", "important");
+        }
+      }
+    });
+  }
+  setTimeout(aplicarAjusteVisualTopoEDiaHoje, 30);
+  setInterval(aplicarAjusteVisualTopoEDiaHoje, 200);
+})();
