@@ -39,8 +39,8 @@
               email: String(obj.email || ""),
               valorTotal: Number(obj.valorTotal || 0),
               valorInicial: Number(obj.valorInicial || 0),
-              valorRestante: Number(obj.valorRestante ?? Math.max(0, Number(obj.valorTotal || 0) - Number(obj.valorInicial || 0))),
-              status: (Number(obj.valorRestante ?? Math.max(0, Number(obj.valorTotal || 0) - Number(obj.valorInicial || 0))) <= 0 ? "Quitado" : "Sinal pago")
+              valorRestante: Number(obj.valorRestante || 0),
+              status: String(obj.status || (Number(obj.valorRestante || 0) <= 0 ? "Quitado" : "Sinal pago"))
             }
           };
           if (act === "save") {
@@ -67,7 +67,7 @@
           valorTotal: Number(b.valorTotal ?? b.ValorTotal ?? 0),
           valorInicial: Number(b.valorInicial ?? b.ValorInicial ?? 0),
           valorRestante: Number(b.valorRestante ?? b.ValorRestante ?? 0),
-          status: (Number(b.valorRestante ?? b.ValorRestante ?? 0) <= 0 ? "Quitado" : "Sinal pago"),
+          status: String(b.status || b.Status || "Sinal pago"),
           deleted: false,
           canceled: false
         }));
@@ -165,7 +165,48 @@ function openValues(client){
 }
 async function persist(action,payload){const buttons=modalRoot.querySelectorAll("button");buttons.forEach(b=>b.disabled=true);try{await request(action,payload);closeModal();await loadBookings();setNotice(action==="delete"||payload.status==="Cancelado"?"Agendamento cancelado.":"Agendamento salvo com sucesso.")}catch(e){buttons.forEach(b=>b.disabled=false);const error=$("#error",modalRoot);if(error)error.textContent=`Não foi possível salvar: ${e.message}`;else setNotice(e.message)}}
 function cancelBooking(id){const b=bookings.find(x=>x.id===id);if(!b)return;persist("save",{...b,status:"Cancelado"})}
-function openMovement(id){activeId=id;const b=bookings.find(x=>x.id===id);if(!b)return;const isQuitado=Number(b.valorTotal)>0&&Number(b.valorRestante)<=0;const dis=isQuitado?"disabled style=\"opacity:0.35;pointer-events:none;cursor:not-allowed\"":"";showModal(isQuitado?"Detalhes do Agendamento (Quitado)":"Movimentação","",`<div class="summary"><strong>${escapeHtml(b.nome)}</strong><p>${escapeHtml(displayDate(b.data))}</p><p>Total: <b>${brl(b.valorTotal)}</b></p><p>Pago: <b>${brl(b.valorInicial)}</b></p><p>Restante: <b>${brl(b.valorRestante)}</b></p></div><div class="actions"><button class="button primary" data-action="payment" ${dis}>Lançar Valor Restante</button><button class="button" data-action="edit" ${dis}>Editar Agendamento</button><button class="button danger" data-action="cancel" ${dis}>Cancelar Agendamento</button><button class="button" data-action="close">Fechar</button></div>`)}
+function openMovement(id){activeId=id;const b=bookings.find(x=>x.id===id);if(!b)return;showModal("Movimentação","",`<div class="summary"><strong>${escapeHtml(b.nome)}</strong><p>${escapeHtml(displayDate(b.data))}</p><p>Total: <b>${brl(b.valorTotal)}</b></p><p>Pago: <b>${brl(b.valorInicial)}</b></p><p>Restante: <b>${brl(b.valorRestante)}</b></p></div><div class="actions"><button class="button primary" data-action="payment">Lançar Valor Restante</button><button class="button" data-action="edit">Editar Agendamento</button><button class="button danger" data-action="cancel">Cancelar Agendamento</button><button class="button" data-action="close">Fechar</button></div>`)}
+function openPayment(){const b=bookings.find(x=>x.id===activeId);if(!b)return;showModal("Lançar Valor Restante",displayDate(b.data),`<div class="summary"><p>Valor Total: <b>${brl(b.valorTotal)}</b></p><p>Valor Inicial já pago: <b>${brl(b.valorInicial)}</b></p><p>Valor Restante atual: <b>${brl(b.valorRestante)}</b></p></div><form id="paymentForm">${field("Lançar Pagamento Restante (R$)","payment","","number",`min="0.01" max="${Number(b.valorRestante)}" step="0.01" inputmode="decimal" required`)}<p id="newBalance" class="money"></p><p id="error" class="form-error" role="alert"></p><div class="actions"><button type="button" class="button" data-action="close">Cancelar</button><button class="button primary">Salvar</button></div></form>`);const input=$("#payment",modalRoot);input.addEventListener("input",()=>$("#newBalance",modalRoot).textContent=`Novo saldo: ${brl(Math.max(0,b.valorRestante-Number(input.value||0)))}`);$("#paymentForm",modalRoot).addEventListener("submit",e=>{e.preventDefault();const amount=Number(input.value);if(!(amount>0)||amount>b.valorRestante){$("#error",modalRoot).textContent="O pagamento deve ser maior que zero e não pode exceder o saldo.";return}const updated={...b,valorInicial:b.valorInicial+amount,valorRestante:b.valorRestante-amount};updated.status=updated.valorRestante<=0?"Quitado":"Sinal pago";persist("save",updated)})}
+function openEdit(){const b=bookings.find(x=>x.id===activeId);if(!b)return;showModal("Editar Agendamento","Atualize os dados da reserva.",`<form id="editForm">${field("Nome e sobrenome *","editName",b.nome,"text","required")}${field("Celular *","editPhone",b.celular,"tel","required")}${field("E-mail","editEmail",b.email||"","email")}${field("Data","editDate",b.data,"date",`min="${todayKey()}" required`)}${field("Valor Total (R$)","editTotal",b.valorTotal,"number",'min="0.01" step="0.01" required')}${field("Valor Inicial pago (R$)","editInitial",b.valorInicial,"number",'min="0" step="0.01" required')}<p id="error" class="form-error" role="alert"></p><div class="actions"><button type="button" class="button" data-action="close">Cancelar</button><button class="button primary">Salvar Alterações</button></div></form>`);$("#editForm",modalRoot).addEventListener("submit",e=>{e.preventDefault();const data=$("#editDate",modalRoot).value,total=Number($("#editTotal",modalRoot).value),initial=Number($("#editInitial",modalRoot).value),name=$("#editName",modalRoot).value.trim(),phone=$("#editPhone",modalRoot).value.trim();if(!name||phone.replace(/\D/g,"").length<10||!data||total<=0||initial<0||initial>total){$("#error",modalRoot).textContent="Confira os dados e os valores informados.";return}if(bookings.some(x=>x.id!==b.id&&isActive(x)&&x.data===data)){$("#error",modalRoot).textContent="Esta data já possui um agendamento.";return}const updated={...b,nome:name,celular:phone,email:$("#editEmail",modalRoot).value.trim(),data,valorTotal:total,valorInicial:initial,valorRestante:total-initial,status:total-initial<=0?"Quitado":"Sinal pago"};persist("save",updated)})}
+function openConfirm(){showModal("Cancelar Agendamento","",`<p class="confirm-copy">Tem certeza que deseja cancelar este agendamento?</p><p id="error" class="form-error" role="alert"></p><div class="actions"><button type="button" class="button" data-action="close">Cancelar</button><button class="button danger" id="confirmDelete">Sim, Cancelar Agendamento</button></div>`);$("#confirmDelete",modalRoot).addEventListener("click",()=>cancelBooking(activeId))}
+modalRoot.addEventListener("click",e=>{const action=e.target.closest("[data-action]")?.dataset.action;if(action==="close")closeModal();else if(action==="movement")openMovement(activeId);else if(action==="payment")openPayment();else if(action==="edit")openEdit();else if(action==="cancel")openConfirm()});
+function reportTotals(list){const active=list.filter(isActive),cancelled=list.filter(isCancelled),sum=(arr,field)=>arr.reduce((s,b)=>s+(Number(b[field])||0),0);return{count:active.length,total:sum(active,"valorTotal"),paid:sum(active,"valorInicial"),remaining:sum(active,"valorRestante"),settled:active.filter(b=>(Number(b.valorRestante)||0)<=0).length,open:active.filter(b=>(Number(b.valorRestante)||0)>0).length,cancelledCount:cancelled.length,cancelledTotal:sum(cancelled,"valorTotal"),cancelledPaid:sum(cancelled,"valorInicial")}}
+function filterReport(list){if(!reportValue)return list.slice();if(reportPeriod==="dia")return list.filter(b=>b.data===reportValue);if(reportPeriod==="mes")return list.filter(b=>(b.data||"").slice(0,7)===reportValue);return list.filter(b=>(b.data||"").slice(0,4)===reportValue)}
+function reportGroups(list){const map=new Map();list.forEach(b=>{if(!b.data)return;const key=reportPeriod==="mes"?b.data.slice(0,10):b.data.slice(0,7);if(!map.has(key))map.set(key,[]);map.get(key).push(b)});return [...map.entries()].sort((a,b)=>a[0].localeCompare(b[0]))}
+function groupLabel(key){return reportPeriod==="mes"?new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"2-digit"}).format(fromKey(key)):new Intl.DateTimeFormat("pt-BR",{month:"short",year:"numeric"}).format(fromKey(key+"-01"))}
+function periodLabel(){if(reportPeriod==="dia")return reportValue?displayDate(reportValue):"";if(reportPeriod==="mes")return reportValue?new Intl.DateTimeFormat("pt-BR",{month:"long",year:"numeric"}).format(fromKey(reportValue+"-01")):"";return reportValue||""}
+function statusTag(status){const cls=status==="Quitado"?"quitado":status==="Cancelado"?"cancelado":"sinal";return `<span class="tag ${cls}">${escapeHtml(status)}</span>`}
+function syncReportInput(){const input=$("#reportInput",modalRoot);if(!input)return;input.type=reportPeriod==="dia"?"date":reportPeriod==="mes"?"month":"number";if(reportPeriod==="ano"){input.min="2000";input.max="2100";input.step="1"}else{input.removeAttribute("min");input.removeAttribute("max");input.removeAttribute("step")}input.value=reportPeriod==="dia"?reportValue.slice(0,10):reportPeriod==="mes"?reportValue.slice(0,7):reportValue.slice(0,4);modalRoot.querySelectorAll("[data-period]").forEach(b=>{const on=b.dataset.period===reportPeriod;b.classList.toggle("active",on);b.setAttribute("aria-selected",on)});$("#reportPeriodLabel",modalRoot).textContent=periodLabel()}
+function renderReport(){const body=$("#reportBody",modalRoot);if(!body)return;$("#reportPeriodLabel",modalRoot).textContent=periodLabel();const list=filterReport(bookings),t=reportTotals(list),groups=reportGroups(list),fmtDate=s=>s?new Intl.DateTimeFormat("pt-BR").format(fromKey(s.slice(0,10))):"—",row=b=>`<tr class="${isCancelled(b)?"is-cancelled":""}"><td>${fmtDate(b.data)}</td><td>${escapeHtml(b.nome)}</td><td>${statusTag(b.status)}</td><td class="num">${brl(b.valorTotal)}</td><td class="num">${brl(b.valorInicial)}</td><td class="num">${isCancelled(b)?"—":brl(b.valorRestante)}</td></tr>`;const kpis=`<div class="report-kpis"><div class="kpi"><span>Faturamento</span><strong>${brl(t.total)}</strong><small>${t.count} reserva(s) • ${t.settled} quitada(s)</small></div><div class="kpi paid"><span>Já quitado / recebido</span><strong>${brl(t.paid)}</strong><small>Sinal + pagamentos</small></div><div class="kpi pending"><span>A quitar</span><strong>${brl(t.remaining)}</strong><small>${t.open} reserva(s) com saldo</small></div><div class="kpi cancelled"><span>Cancelados</span><strong>${brl(t.cancelledTotal)}</strong><small>${t.cancelledCount} reserva(s) • recebido ${brl(t.cancelledPaid)}</small></div></div>`;const groupSection=reportPeriod!=="dia"&&groups.length?`<div class="report-section"><h3>Movimentação por ${reportPeriod==="mes"?"dia":"mês"}</h3><div class="report-scroll"><table class="report-table"><thead><tr><th>Período</th><th class="num">Reservas</th><th class="num">Faturamento</th><th class="num">Recebido</th><th class="num">A quitar</th><th class="num">Cancelados</th></tr></thead><tbody>${groups.map(([key,items])=>{const g=reportTotals(items);return `<tr><td>${groupLabel(key)}</td><td class="num">${g.count}</td><td class="num">${brl(g.total)}</td><td class="num">${brl(g.paid)}</td><td class="num">${brl(g.remaining)}</td><td class="num">${g.cancelledCount} • ${brl(g.cancelledTotal)}</td></tr>`}).join("")}</tbody><tfoot><tr><td>Total</td><td class="num">${t.count}</td><td class="num">${brl(t.total)}</td><td class="num">${brl(t.paid)}</td><td class="num">${brl(t.remaining)}</td><td class="num">${t.cancelledCount} • ${brl(t.cancelledTotal)}</td></tr></tfoot></table></div></div>`:"";const rows=[...list].sort((a,b)=>(a.data||"").localeCompare(b.data||"")).map(row).join("");const listSection=`<div class="report-section"><h3>Reservas no período</h3>${rows?`<div class="report-scroll"><table class="report-table"><thead><tr><th>Data</th><th>Cliente</th><th>Status</th><th class="num">Total</th><th class="num">Pago</th><th class="num">A quitar</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="report-empty">Nenhuma movimentação encontrada neste período.</p>`}</div>`;body.innerHTML=kpis+groupSection+listSection}
+function openReports(){showModal("Relatórios","Movimentação de reservas por dia, mês e ano.",`<div class="report-controls"><div class="report-tabs" role="tablist" aria-label="Período do relatório"><button type="button" class="report-tab" data-period="dia">Dia</button><button type="button" class="report-tab" data-period="mes">Mês</button><button type="button" class="report-tab" data-period="ano">Ano</button></div><div class="report-picker"><input id="reportInput" aria-label="Período do relatório"></div><span id="reportPeriodLabel" class="report-period-label"></span></div><div id="reportBody"></div>`,"reports");modalRoot.querySelectorAll("[data-period]").forEach(btn=>btn.addEventListener("click",()=>{reportPeriod=btn.dataset.period;const today=dateKey(new Date());reportValue=reportPeriod==="dia"?today:reportPeriod==="mes"?today.slice(0,7):today.slice(0,4);syncReportInput();renderReport()}));$("#reportInput",modalRoot).addEventListener("change",e=>{if(e.target.value){reportValue=e.target.value;renderReport()}});syncReportInput();renderReport()}
+$("#openReports").addEventListener("click",openReports);
+loadBookings();
+
+
+document.body.classList.add("dark-theme");
+
+
+
+
+/* syncStatusColors */
+(function(){
+  function forceStatusColors() {
+    const cal = document.getElementById("calendar");
+    if (!cal) return;
+    cal.querySelectorAll("*").forEach(el => {
+      if (el.children.length === 0) {
+        const txt = el.textContent.trim();
+        if (txt === "Sinal pago") {
+          el.style.setProperty("color", "#f59e0b", "important");
+        } else if (txt === "Quitado") {
+          el.style.setProperty("color", "#22c55e", "important");
+        }
+      }
+    });
+  }
+  forceStatusColors();
+  setInterval(forceStatusColors, 300);
+})();
 
 
 (function initCustomPeriodPicker() {
@@ -345,7 +386,39 @@ function openMovement(id){activeId=id;const b=bookings.find(x=>x.id===id);if(!b)
 
 
 
+/* Ajustes visuais: Sinal pago amarelo + trava botoes apenas quando 100% Quitado */
+(function(){
+  setInterval(() => {
+    // 1. Cor amarela na palavra Sinal pago e verde em Quitado no calendario
+    document.querySelectorAll(".day, .calendar-day, [data-date], td, div, span").forEach(el => {
+      if (el.children.length === 0) {
+        const tx = el.textContent.trim();
+        if (tx === "Sinal pago") el.style.color = "#facc15";
+        else if (tx === "Quitado") el.style.color = "#22c55e";
+      }
+    });
 
-
-
-
+    // 2. Desabilita botoes de acao APENAS no modal de movimentacao de agendamento 100% Quitado
+    const root = document.getElementById("modalRoot") || document.body;
+    const summary = root.querySelector(".summary");
+    if (summary && !root.querySelector("input")) {
+      const sText = summary.textContent || "";
+      const matchData = sText.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+      const dataISO = matchData ? `${matchData[3]}-${matchData[2]}-${matchData[1]}` : "";
+      let isQuitado = /restante:\s*r\$\s*0,00/i.test(sText);
+      if (!isQuitado && dataISO && typeof bookings !== "undefined" && Array.isArray(bookings)) {
+        const b = bookings.find(x => String(x.data) === dataISO);
+        if (b && Number(b.valorTotal) > 0 && Number(b.valorRestante) <= 0) isQuitado = true;
+      }
+      root.querySelectorAll("button").forEach(btn => {
+        const label = btn.textContent.trim().toLowerCase();
+        if (label.includes("lançar") || label.includes("editar agendamento") || label.includes("cancelar agendamento")) {
+          btn.disabled = isQuitado;
+          btn.style.opacity = isQuitado ? "0.35" : "";
+          btn.style.pointerEvents = isQuitado ? "none" : "";
+          btn.style.cursor = isQuitado ? "not-allowed" : "";
+        }
+      });
+    }
+  }, 150);
+})();
