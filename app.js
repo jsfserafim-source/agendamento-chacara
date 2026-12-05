@@ -424,11 +424,13 @@ document.body.classList.add("dark-theme");
 })();
 
 
-/* Ajuste visual: dia atual rosa claro e ocultar RESERVAS */
+
+
+/* Ajuste visual: dia atual roxo centralizado e ocultar RESERVAS */
 (function(){
   function aplicarAjusteVisualTopoEDiaHoje() {
     document.querySelectorAll("span, p, div, small, label").forEach(el => {
-      if (el.children.length === 0 && /^reservas$/i.test(el.textContent.trim())) {
+      if (el.children.length === 0 && /^reservas?$/i.test(el.textContent.trim())) {
         el.style.setProperty("display", "none", "important");
       }
     });
@@ -436,10 +438,22 @@ document.body.classList.add("dark-theme");
       if (el.children.length === 0 && /^(?:[1-9]|[12][0-9]|3[01])$/.test(el.textContent.trim())) {
         const st = getComputedStyle(el);
         const bg = st.backgroundColor + " " + st.backgroundImage;
-        if (/rgb\(\s*(?:16|22|34|1[0-9]|2[0-9]|3[0-9])\s*,\s*(?:185|197|163|2[0-9]{2})\s*,/.test(bg) || /#10b981|#22c55e|#16a34a/i.test(bg)) {
-          el.style.setProperty("background", "#f9a8d4", "important");
-          el.style.setProperty("background-color", "#f9a8d4", "important");
-          el.style.setProperty("color", "#1e293b", "important");
+        if (
+          /rgb\(\s*(?:16|22|34|249|1[0-9]|2[0-9]|3[0-9])\s*,\s*(?:185|197|163|168|2[0-9]{2})\s*,/.test(bg) ||
+          /#10b981|#22c55e|#16a34a|#f9a8d4/i.test(bg) ||
+          el.closest(".today, .is-today, [data-today=\"true\"]")
+        ) {
+          if (bg && bg !== "rgba(0, 0, 0, 0) none" && !bg.startsWith("rgba(0, 0, 0, 0) ")) {
+            el.style.setProperty("background", "#7c3aed", "important");
+            el.style.setProperty("background-color", "#7c3aed", "important");
+            el.style.setProperty("color", "#ffffff", "important");
+            el.style.setProperty("display", "inline-flex", "important");
+            el.style.setProperty("align-items", "center", "important");
+            el.style.setProperty("justify-content", "center", "important");
+            el.style.setProperty("line-height", "1", "important");
+            el.style.setProperty("padding", "0", "important");
+            el.style.setProperty("border-radius", "50%", "important");
+          }
         }
       }
     });
